@@ -16240,7 +16240,7 @@
       // suhbatdan chiqish shart emas.
       +   '<button type="button" class="chat-thread-who" id="btnChatWho">'
       +     '<span class="chat-thread-title" id="chatThreadTitle">'+escapeHtml(chatWithName || ("@" + username))+'</span>'
-      +     '<span class="chat-thread-sub" id="chatThreadSub">@'+escapeHtml(username)+'</span>'
+      +     '<span class="chat-thread-sub" id="chatThreadSub">'+(/^u_[A-Za-z0-9_-]{22}$/.test(username) ? "" : "@"+escapeHtml(username))+'</span>'
       +   '</button>'
       /* Tanlash rejimidagi qator. Sarlavhaning USTIGA tushadi —
          sarlavha o'z joyida qoladi, panellar joyidan qimirlamaydi. */
@@ -17695,7 +17695,7 @@
     var url = isEdit ? "/api/chat?action=edit" : "/api/chat?action=send";
     var payload = isEdit
       ? { googleIdToken: googleIdToken, telegramInitData: telegramInitData, id: chatEditingId, text: text }
-      : { googleIdToken: googleIdToken, telegramInitData: telegramInitData, toUsername: chatWithUsername, text: text,
+      : { googleIdToken: googleIdToken, telegramInitData: telegramInitData, toUsername: chatWithUsername, toEmail: (chatWithEmail || ""), text: text,
           replyTo: (chatReplyTo ? chatReplyTo.id : null),
           media: (fayl ? { dataUrl: fayl.dataUrl, name: fayl.name || "", duration: fayl.duration || null } : null) };
 
