@@ -52,7 +52,7 @@ import { kvGet, kvSet, kvDel, kvIncr, kvExpire, kvPush, kvLrem, kvRange, kvSadd,
 import { notifyUser, esc } from '../lib/notify.js';
 import { uploadMedia, deleteObject, keyFromUrl, storageConfigured } from '../lib/storage.js';
 import { resolveEmail, credsFrom } from '../lib/identity.js';
-import { ensureAlias, resolveChatTarget } from '../lib/chatAlias.js';
+import { ensureAlias, resolveChatTarget, isAlias } from '../lib/chatAlias.js';
 
 const MAX_TEXT = 1000;
 
@@ -104,6 +104,24 @@ const parseProfile = (raw) => {
     // fall through
   }
   return { username: raw };
+};
+
+/* Username'siz Telegram foydalanuvchisida `profile:tg:<id>` bo'lmasligi
+   mumkin (profilini to'ldirmagan). Ismi esa `telegram:<id>` yozuvida
+   turadi — shu yerdan olinadi, aks holda odam "o'chirilgan"
+   bo'lib ko'rinib qoladi va unga javob yozib bo'lmaydi. */
+const telegramInfoOf = async (identity) => {
+  const id = String(identity || '');
+  if (!id.startsWith('tg:')) return null;
+  try {
+    const rec = JSON.parse((await kvGet(`telegram:${id.slice(3)}`)) || 'null');
+    if (!rec || typeof rec !== 'object') return null;
+    const name = [rec.firstName, rec.lastName].filter(Boolean).join(' ').trim();
+    if (!name && !rec.username) return null;
+    return { name, username: rec.username || '', photoUrl: rec.photoUrl || '' };
+  } catch {
+    return null;
+  }
 };
 
 const parseMessage = (raw) => {
@@ -206,7 +224,9 @@ const getInbox = async (req, res) => {
         // identity ko'rsatib bo'lmaydi: Google bilan kirganlarda u —
         // haqiqiy pochta manzili, ya'ni ro'yxatda begona odamning
         // manzili chiqib qolardi. Yozishma qoladi, nom esa umumiy.
-        const gone = !profile.username && !profile.displayName && !profile.name;
+        const hollow = !profile.username && !profile.displayName && !profile.name;
+        const tg = hollow ? await telegramInfoOf(otherEmail) : null;
+        const gone = hollow && !tg;
         /* Mijozga identity BERILMAYDI — Google bilan kirganlarda u
            haqiqiy pochta manzili bo'ladi. Uning o'rniga qaytarib
            ochib bo'lmaydigan belgi (lib/chatAlias.js). Maydon nomi
@@ -221,8 +241,8 @@ const getInbox = async (req, res) => {
           // Ro'yxatda username emas, odamning ismi ko'rinadi —
           // "@dilshod_driver" dan ko'ra "Dilshod Tursunov" tushunarli.
           // Ism yo'q bo'lsa username zaxira bo'lib qoladi.
-          name: profile.displayName || profile.name || (gone ? 'O‘chirilgan foydalanuvchi' : ''),
-          avatarUrl: profile.avatarUrl || '',
+          name: profile.displayName || profile.name || (tg && tg.name) || (gone ? 'O‘chirilgan foydalanuvchi' : ''),
+          avatarUrl: profile.avatarUrl || (tg && tg.photoUrl) || '',
           verified: Boolean(profile.verified),
           lastText: lastMsg ? (lastMsg.text || mediaLabel(lastMsg.media)) : '',
           lastAt: lastMsg ? lastMsg.at : 0,
@@ -855,13 +875,15 @@ const getThread = async (req, res) => {
     }));
 
   const profile = parseProfile(await kvGet(`profile:${withEmail}`));
+  const tgThread = (!profile.username && !profile.displayName && !profile.name)
+    ? await telegramInfoOf(withEmail) : null;
   return res.status(200).json({
     messages,
     ver,
     withEmail: withAlias,
     withUsername: profile.username || withUsername,
-    withName: profile.displayName || profile.name || '',
-    withAvatarUrl: profile.avatarUrl || '',
+    withName: profile.displayName || profile.name || (tgThread && tgThread.name) || '',
+    withAvatarUrl: profile.avatarUrl || (tgThread && tgThread.photoUrl) || '',
     withVerified: Boolean(profile.verified),
   });
 };
@@ -915,14 +937,24 @@ const sendMessage = async (req, res) => {
   }
 
   const toUsername = String(body.toUsername || '').trim().toLowerCase();
+  const toTarget = String(body.toEmail || '').trim();
   const text = String(body.text || '').trim().slice(0, MAX_TEXT);
   const hasMedia = Boolean(body.media && body.media.dataUrl);
-  if (!toUsername) return res.status(400).json({ error: 'Kimga yuborishni tanlang' });
+  if (!toUsername && !toTarget) return res.status(400).json({ error: 'Kimga yuborishni tanlang' });
   /* Fayl bo'lsa matn shart emas: ovozli xabarda matn umuman
      bo'lmaydi, rasmda esa izoh ixtiyoriy. */
   if (!text && !hasMedia) return res.status(400).json({ error: 'Xabar matnini yozing' });
 
-  const toEmail = await kvGet(`username:${toUsername}`);
+  /* Suhbatdosh belgi (lib/chatAlias.js) bilan ataladi: username'siz
+     odamga ham javob yozish mumkin bo'lsin. Eski mijoz identity
+     yuborsa, u faqat shu odam bilan yozishma allaqachon bo'lsa
+     qabul qilinadi — begona manzilga yozib bo'lmasin. */
+  let toEmail = null;
+  if (toTarget) {
+    const cand = await resolveChatTarget(toTarget);
+    if (cand && (isAlias(toTarget) || await kvSismember(`inbox:${myEmail}`, cand))) toEmail = cand;
+  }
+  if (!toEmail && toUsername) toEmail = await kvGet(`username:${toUsername}`);
   if (!toEmail) return res.status(404).json({ error: 'Bunday foydalanuvchi topilmadi' });
   if (toEmail === myEmail) return res.status(400).json({ error: 'O‘zingizga yozib bo‘lmaydi' });
 
