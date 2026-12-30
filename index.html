@@ -6522,6 +6522,27 @@
     @page{margin:14mm;}
   }
 </style>
+<style id="ios-look">
+/* iPhone uslubi: kulrang fon, ramkasiz oq kartalar, yumaloq burchaklar */
+:root{--paper:#F2F2F7;--paper-dark:#E5E5EA;--card:#FFFFFF;}
+:root[data-theme="dark"]{--paper:#000000;--paper-dark:#2C2C2E;--card:#1C1C1E;}
+body{background:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;}
+.nav{background:color-mix(in srgb,var(--paper) 72%,transparent);border-bottom:0;box-shadow:none;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);}
+.nav .word{color:var(--ink);font-weight:800;letter-spacing:-.02em;}
+.hero-card{background:transparent;border:0;box-shadow:none;}
+.hero-card-body{padding-left:0;padding-right:0;}
+.card,.life-entry,.hiw-list,.home-state,.loads-search-card{background:var(--card);border:0;border-radius:22px;box-shadow:none;}
+.hc-btn{border-radius:999px;min-height:52px;border:0;box-shadow:none;}
+.hc-btn--ghost{background:var(--card);color:var(--route);}
+.btn{border-radius:999px;box-shadow:none;}
+.home-sec-head{margin-top:8px;}
+.home-sec-text h2{font-weight:800;letter-spacing:-.02em;}
+.home-sec .hiw-list{border:0;box-shadow:none;border-radius:22px;}
+.loads-quick-input,.loads-quick-input input{background:var(--paper);border:0;border-radius:14px;}
+.loads-quick-filter-btn{border-radius:14px;}
+.hc-btn,.btn,.life-entry,.loads-quick-filter-btn{transition:scale .15s ease;}
+.hc-btn:active,.btn:active,.life-entry:active,.loads-quick-filter-btn:active{scale:.96;}
+</style>
 </head>
 <body>
 
