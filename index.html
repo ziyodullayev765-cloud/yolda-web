@@ -25323,8 +25323,6 @@
   background:rgba(255,255,255,0.08);
   box-shadow:0 10px 26px rgba(0,0,0,0.5), inset 0 0 12px rgba(255,255,255,0.18);
 }
-/* o'tish sekinroq */
-.bottom-nav:not(.dragging) .bn-blob{transition:transform .75s cubic-bezier(.3,.9,.3,1), width .75s cubic-bezier(.3,.9,.3,1), opacity .3s;}
 /* harakatda: tiniq linza, belgilar ustida */
 .bottom-nav .bn-blob.bn-moving{z-index:5;pointer-events:none;}
 .bottom-nav .bn-blob.bn-moving .bn-blob-fill{
@@ -25358,8 +25356,8 @@
     var tx = lift * (1 + st), ty = lift * (1 - st * 0.55);
 
     /* prujina: 420 - qattiqlik, 15 - so'ndirish (kichikroq = ko'proq qimirlaydi) */
-    vx += ((tx - sx) * 240 - vx * 13) * dt; sx += vx * dt;
-    vy += ((ty - sy) * 240 - vy * 11) * dt; sy += vy * dt;
+    vx += ((tx - sx) * 420 - vx * 15) * dt; sx += vx * dt;
+    vy += ((ty - sy) * 420 - vy * 13) * dt; sy += vy * dt;
     blob.style.setProperty("--jx", sx.toFixed(3));
     blob.style.setProperty("--jy", sy.toFixed(3));
 
