@@ -25309,5 +25309,89 @@
 })();
 </script>
 
+<style>
+/* Suyuq tomchi: shakli pastdagi skriptdagi prujinadan keladi */
+.bottom-nav .bn-blob-fill, .bottom-nav .bn-blob-gloss{
+  animation:none !important;
+  scale:var(--jx,1) var(--jy,1);
+}
+.bottom-nav.dragging .bn-blob-fill{
+  background:rgba(255,255,255,0.28);
+  box-shadow:0 10px 26px rgba(15,23,42,0.20), inset 0 0 12px rgba(255,255,255,0.7);
+}
+:root[data-theme="dark"] .bottom-nav.dragging .bn-blob-fill{
+  background:rgba(255,255,255,0.08);
+  box-shadow:0 10px 26px rgba(0,0,0,0.5), inset 0 0 12px rgba(255,255,255,0.18);
+}
+/* o'tish sekinroq */
+.bottom-nav:not(.dragging) .bn-blob{transition:transform .75s cubic-bezier(.3,.9,.3,1), width .75s cubic-bezier(.3,.9,.3,1), opacity .3s;}
+/* harakatda: tiniq linza, belgilar ustida */
+.bottom-nav .bn-blob.bn-moving{z-index:5;pointer-events:none;}
+.bottom-nav .bn-blob.bn-moving .bn-blob-fill{
+  background:rgba(255,255,255,0.04) !important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  border-color:rgba(255,255,255,0.5);
+  box-shadow:inset 1px 1px 1px rgba(255,255,255,.95), inset -1px -1px 1px rgba(255,255,255,.7), inset 0 0 10px rgba(255,255,255,.45), 0 8px 22px rgba(0,0,0,.22) !important;
+}
+:root[data-theme="dark"] .bottom-nav .bn-blob.bn-moving .bn-blob-fill{
+  border-color:rgba(255,255,255,0.22);
+  box-shadow:inset 1px 1px 1px rgba(255,255,255,.35), inset 0 0 10px rgba(255,255,255,.14), 0 8px 22px rgba(0,0,0,.5) !important;
+}
+</style>
+<script>
+(function(){
+  var nav = document.querySelector(".bottom-nav");
+  var blob = nav && nav.querySelector(".bn-blob");
+  if(!blob) return;
+  var sx = 1, sy = 1, vx = 0, vy = 0, lastX = null, lastT = 0, still = 0, raf = 0;
+
+  function frame(t){
+    var r = blob.getBoundingClientRect();
+    var x = r.left + r.width / 2 - nav.getBoundingClientRect().left;
+    var dt = Math.min((t - lastT) / 1000, 0.032) || 0.016;
+    var speed = lastX === null ? 0 : Math.abs(x - lastX) / dt;  /* px/s */
+    lastX = x; lastT = t;
+
+    var lift = nav.classList.contains("dragging") ? 1.28
+             : nav.classList.contains("press-active") ? 1.12 : speed > 40 ? 1.2 : 1;
+    var st = Math.min(speed / 2200, 0.34);      /* tezlikka qarab cho'ziladi */
+    var tx = lift * (1 + st), ty = lift * (1 - st * 0.55);
+
+    /* prujina: 420 - qattiqlik, 15 - so'ndirish (kichikroq = ko'proq qimirlaydi) */
+    vx += ((tx - sx) * 240 - vx * 13) * dt; sx += vx * dt;
+    vy += ((ty - sy) * 240 - vy * 11) * dt; sy += vy * dt;
+    blob.style.setProperty("--jx", sx.toFixed(3));
+    blob.style.setProperty("--jy", sy.toFixed(3));
+
+    var moving = speed > 40 || lift > 1;
+    blob.classList.toggle("bn-moving", moving);
+    var bx = r.left + r.width / 2;
+    nav.querySelectorAll(".bn-item").forEach(function(it){
+      var q = it.getBoundingClientRect();
+      var near = q.width ? Math.max(0, 1 - Math.abs(q.left + q.width / 2 - bx) / q.width) : 0;
+      it.style.scale = moving && near ? String(1 + 0.16 * near) : "";
+    });
+
+    var calm = speed < 2 && lift === 1 &&
+      Math.abs(sx - 1) + Math.abs(sy - 1) < 0.004 && Math.abs(vx) + Math.abs(vy) < 0.05;
+    still = calm ? still + 1 : 0;
+    if(still > 20){ raf = 0; return; }
+    raf = requestAnimationFrame(frame);
+  }
+  function wake(){
+    if(document.documentElement.getAttribute("data-reduce-motion") === "1") return;
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    still = 0;
+    if(!raf){ lastX = null; lastT = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  nav.addEventListener("pointerdown", wake);
+  new MutationObserver(wake).observe(nav, {attributes:true, attributeFilter:["class"]});
+  new MutationObserver(function(){
+    /* o'zimiz yozgan --jx/--jy qayta uyg'otmasin */
+    var p = blob.style.transform + blob.style.width;
+    if(p !== wake.prev){ wake.prev = p; wake(); }
+  }).observe(blob, {attributes:true, attributeFilter:["style"]});
+})();
+</script>
 </body>
 </html>
